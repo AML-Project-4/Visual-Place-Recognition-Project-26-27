@@ -1,5 +1,6 @@
 import os
 import shutil
+import subprocess
 
 import argparse
 
@@ -21,7 +22,8 @@ def load_dataset(drive_path):
         shutil.copy(drive_zip_path, local_zip_path)
 
         print(f"[{name}] Unpacking to {local_data_dir}/ ...")
-        shutil.unpack_archive(local_zip_path, extract_dir=local_data_dir)
+        # Native unzip is much faster than shutil (pure Python) on archives with many small files
+        subprocess.run(["unzip", "-q", "-o", local_zip_path, "-d", local_data_dir], check=True)
         os.remove(local_zip_path)
 
     print(f"Done! Datasets are ready in {os.path.abspath(local_data_dir)}")
@@ -32,7 +34,7 @@ if __name__ == "__main__":
         prog='Load Dataset Script',
         description='Load the datasets from Google Drive to local storage'
     )
-    parser.add_argument('--drive_path', type=str, default='/content/drive/MyDrive/Polito/VPR-AML2026/datasets',
+    parser.add_argument('--drive_path', type=str, default='/content/drive/MyDrive/Polito/VPR-AML2026/data',
                         help='Path to the Google Drive folder where the dataset zips are stored')
     args = parser.parse_args()
     load_dataset(args.drive_path)

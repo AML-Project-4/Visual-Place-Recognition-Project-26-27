@@ -7,12 +7,12 @@ import argparse
 DATASETS = ["tokyo_xs", "sf_xs", "gsv_xs", "svox"]
 
 
-def load_dataset(drive_path):
+def load_dataset(drive_path, datasets):
     # Extract into ./data, relative to where the script is run from
     local_data_dir = "data"
     os.makedirs(local_data_dir, exist_ok=True)
 
-    for name in DATASETS:
+    for name in datasets:
         drive_zip_path = os.path.join(drive_path, f"{name}.zip")
         local_zip_path = os.path.join("/tmp", f"{name}.zip")
 
@@ -36,5 +36,7 @@ if __name__ == "__main__":
     )
     parser.add_argument('--drive_path', type=str, default='/content/drive/MyDrive/Polito/VPR-AML2026/data',
                         help='Path to the Google Drive folder where the dataset zips are stored')
+    parser.add_argument('--datasets', nargs='+', default=DATASETS, choices=DATASETS,
+                        help='Which datasets to load (default: all)')
     args = parser.parse_args()
-    load_dataset(args.drive_path)
+    load_dataset(args.drive_path, args.datasets)

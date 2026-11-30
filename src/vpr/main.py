@@ -1,14 +1,12 @@
 """Main command-line entry point for the VPR project experiments."""
 
-import json
-
 import torch
 
-from evaluation import evaluate_benchmarks
-from models import ResNetDescriptor
-from parser import parse_args
-from training import train
-from utils import seed_everything
+from vpr.evaluation import evaluate_benchmarks
+from vpr.models import build_model
+from vpr.utils.parser import parse_args
+from vpr.training import train
+from vpr.utils.misc import seed_everything, write_json_atomic
 
 
 def _validate_args(args):
@@ -32,12 +30,6 @@ def _validate_args(args):
         raise ValueError("--resume is only valid with --mode train.")
 
 
-def _write_results(path, results):
-    temporary_path = path.with_suffix(".tmp")
-    temporary_path.write_text(json.dumps(results, indent=2) + "\n")
-    temporary_path.replace(path)
-
-
 def main(argv=None):
     args = parse_args(argv)
     _validate_args(args)
@@ -58,21 +50,21 @@ def main(argv=None):
     models_to_evaluate = [
         (
             f"ImageNet {backbone_name} + GAP",
-            ResNetDescriptor(
+            build_model(
+                backbone_name,
                 "avg",
                 pretrained=True,
                 backbone_training="frozen",
-                backbone_name=backbone_name,
             ).to(device),
         )
     ]
     if checkpoint is not None:
         if "backbone_training" not in checkpoint or "model_state_dict" not in checkpoint:
             raise ValueError("The checkpoint is missing model or backbone metadata.")
-        tuned = ResNetDescriptor(
+        tuned = build_model(
+            backbone_name,
             "gem",
             backbone_training=checkpoint["backbone_training"],
-            backbone_name=backbone_name,
         ).to(device)
         tuned.load_state_dict(checkpoint["model_state_dict"])
         models_to_evaluate.append(
@@ -91,7 +83,7 @@ def main(argv=None):
             model, args.data_root, device, args
         )
     result_path = args.output_dir / "results.json"
-    _write_results(result_path, all_results)
+    write_json_atomic(result_path, all_results)
     print(f"Saved metrics to {result_path}")
 
 

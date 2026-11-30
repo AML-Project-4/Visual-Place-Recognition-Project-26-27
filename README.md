@@ -16,11 +16,35 @@ python -m pip install -e .
 
 The dependencies are declared in [`pyproject.toml`](./pyproject.toml). In
 Google Colab, select a GPU runtime and follow
-[`Colab_examples.ipynb`](./Colab_examples.ipynb).
+[`notebooks/Colab_examples.ipynb`](./notebooks/Colab_examples.ipynb).
+
+Run all commands below from the repository root, so that `data/` and
+`artifacts/` are created there.
+
+## Project layout
+
+```text
+.
+├── data/                 # datasets (created by the downloader, gitignored)
+├── artifacts/            # checkpoints and results (gitignored)
+├── notebooks/            # Colab / exploration notebooks
+└── src/vpr/
+    ├── main.py           # CLI entry point (python -m vpr)
+    ├── training.py       # training loop
+    ├── evaluation.py     # recall@N benchmarks
+    ├── datasets/         # training and test datasets, transforms
+    ├── models/
+    │   ├── backbones/    # feature extractors (ResNet, ...)
+    │   ├── aggregators/  # GeM, average pooling, NetVLAD, ...
+    │   ├── loss.py
+    │   ├── vpr_model.py  # backbone -> aggregator -> L2-normalised descriptor
+    │   └── vpr_model_factory.py  # build_model(backbone, aggregator, ...)
+    └── utils/            # CLI parser, checkpointing, dataset download, misc
+```
 
 ## Data
 
-Run `python download_datasets.py` to download and extract the datasets under
+Run `python -m vpr.utils.download` (or `vpr-download`) to download and extract the datasets under
 `data/`. The default training directory is `data/gsv_xs/train`. Evaluation
 expects SF-XS and Tokyo-XS test sets, and the SVOX gallery plus its five
 condition-specific query folders, under `data/`.
@@ -52,15 +76,11 @@ data/
 
 ## Student implementation tasks
 
-The training and evaluation entry point is [`main.py`](./main.py). Before using
-it, complete the marked model and loss methods:
+The training and evaluation entry point is [`src/vpr/main.py`](./src/vpr/main.py) (run as `python -m vpr` or `vpr-project`). Before using it, complete the marked model and loss methods:
 
-- [`ResNetDescriptor.extract_features`](./models/resnet.py): implement the
-  required ResNet truncation and return its spatial feature map.
-- [`ResNetDescriptor.gem_pool`](./models/resnet.py): implement GeM pooling.
-  Global average pooling is already available as the `avg` aggregation.
-- [`contrastive_loss`](./utils.py): implement the contrastive objective chosen
-  for the project and return a differentiable scalar loss.
+- [`ResNetBackbone.forward`](./src/vpr/models/backbones/resnet.py): implement the required ResNet truncation and return its spatial feature map.
+- [`GeM.forward`](./src/vpr/models/aggregators/gem.py): implement GeM pooling. Global average pooling is already available as the `avg` aggregation.
+- [`contrastive_loss`](./src/vpr/models/loss.py): implement the contrastive objective chosen  for the project and return a differentiable scalar loss.
 
 These TODOs are deliberate. Training and evaluation will raise
 `NotImplementedError` until the relevant methods are completed.
@@ -68,7 +88,7 @@ These TODOs are deliberate. Training and evaluation will raise
 Once implemented, a basic training command is:
 
 ```bash
-python main.py --mode train \
+python -m vpr --mode train \
   --train-dir data/gsv_xs/train \
   --output-dir artifacts/my-run
 ```
@@ -88,7 +108,7 @@ To continue a run, use the same output directory and training settings, point
 For example, continue the run above to six total epochs:
 
 ```bash
-python main.py --mode train \
+python -m vpr --mode train \
   --train-dir data/gsv_xs/train \
   --output-dir artifacts/my-run \
   --epochs 6 \
@@ -105,7 +125,7 @@ After implementing the model and loss TODOs, evaluate the pretrained ImageNet
 baseline and a trained checkpoint together:
 
 ```bash
-python main.py --mode evaluate \
+python -m vpr --mode evaluate \
   --data-root data \
   --checkpoint artifacts/my-run/best.pt \
   --output-dir artifacts/my-run

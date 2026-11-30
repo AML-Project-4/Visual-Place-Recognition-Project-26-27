@@ -8,7 +8,7 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
-from datasets.transforms import list_images
+from vpr.datasets.transforms import list_images
 
 
 def place_id_from_path(path):

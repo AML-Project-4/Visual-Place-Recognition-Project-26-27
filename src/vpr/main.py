@@ -2,11 +2,11 @@
 
 import torch
 
-from evaluation import evaluate_benchmarks
-from models import build_model
-from parser import parse_args
-from training import train
-from utils import seed_everything, write_json_atomic
+from vpr.evaluation import evaluate_benchmarks
+from vpr.models import build_model
+from vpr.utils.parser import parse_args
+from vpr.training import train
+from vpr.utils.misc import seed_everything, write_json_atomic
 
 
 def _validate_args(args):

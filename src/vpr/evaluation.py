@@ -8,12 +8,12 @@ import torch.nn.functional as F
 from sklearn.neighbors import NearestNeighbors
 from torch.utils.data import DataLoader
 
-from datasets.test_dataset import (
+from vpr.datasets.test_dataset import (
     PathDataset,
     benchmark_sets,
     coordinates_from_paths,
 )
-from datasets.transforms import IMAGE_SUFFIXES, make_transform
+from vpr.datasets.transforms import IMAGE_SUFFIXES, make_transform
 
 RECALL_VALUES = (1, 5, 10, 20)
 

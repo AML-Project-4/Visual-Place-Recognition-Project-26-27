@@ -2,9 +2,9 @@
 
 from functools import partial
 
-from models.aggregators import AvgPool, GeM
-from models.backbones import ResNetBackbone
-from models.vpr_model import VPRModel
+from vpr.models.aggregators import AvgPool, GeM
+from vpr.models.backbones import ResNetBackbone
+from vpr.models.vpr_model import VPRModel
 
 BACKBONES = {
     "resnet18": partial(ResNetBackbone, "resnet18"),

@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 from torch.utils.data import Dataset
 
-from datasets.transforms import make_transform
+from vpr.datasets.transforms import make_transform
 
 
 class PathDataset(Dataset):

@@ -2,7 +2,7 @@
 
 `train` is the entry point; it chains the steps below:
 data split -> loader -> model/optimizer -> (optional resume) -> epoch loop.
-Checkpoint persistence and resume checks live in `checkpointing.py`.
+Checkpoint persistence and resume checks live in `vpr.utils.checkpointing`.
 """
 
 import hashlib
@@ -12,13 +12,13 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
-from checkpointing import resume_training, save_checkpoint
-from datasets.train_dataset import PlaceDataset, group_gsv_images
-from datasets.transforms import make_transform
-from evaluation import validation_recall
-from models import build_model
-from models.loss import contrastive_loss
-from utils import write_json_atomic
+from vpr.utils.checkpointing import resume_training, save_checkpoint
+from vpr.datasets.train_dataset import PlaceDataset, group_gsv_images
+from vpr.datasets.transforms import make_transform
+from vpr.evaluation import validation_recall
+from vpr.models import build_model
+from vpr.models.loss import contrastive_loss
+from vpr.utils.misc import write_json_atomic
 
 
 # --------------------------------------------------------------------------- #

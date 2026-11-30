@@ -6,6 +6,11 @@ from pathlib import Path
 from vpr.models.vpr_model_factory import AGGREGATORS, BACKBONES
 
 
+def _checkpoint_location(value):
+    """Keep `wandb:` artifact references as strings; turn anything else into a Path."""
+    return value if value.startswith("wandb:") else Path(value)
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
         description="Train or evaluate visual place recognition models.",
@@ -21,8 +26,16 @@ def parse_args(argv=None):
     )
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
-    parser.add_argument("--checkpoint", type=Path, help="trained checkpoint to evaluate")
-    parser.add_argument("--resume", type=Path, help="checkpoint to resume training from")
+    parser.add_argument(
+        "--checkpoint",
+        type=_checkpoint_location,
+        help="trained checkpoint to evaluate: a path or wandb:ckpt-<run id>:<alias>",
+    )
+    parser.add_argument(
+        "--resume",
+        type=_checkpoint_location,
+        help="checkpoint to resume training from: a path or wandb:ckpt-<run id>:latest",
+    )
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -58,7 +71,7 @@ def parse_args(argv=None):
         "optional experiment tracking; the API key is read from WANDB_API_KEY",
     )
     wandb_group.add_argument("--wandb", action="store_true", help="log the run to W&B")
-    wandb_group.add_argument("--wandb-project", default="vpr-project")
+    wandb_group.add_argument("--wandb-project", default="vpr")
     wandb_group.add_argument(
         "--wandb-entity",
         default="VPR-AML2026",
@@ -66,4 +79,10 @@ def parse_args(argv=None):
     )
     wandb_group.add_argument("--wandb-run-name", help="run name; omit for a random W&B name")
     wandb_group.add_argument("--wandb-group", help="group related runs, e.g. one per backbone")
+    wandb_group.add_argument(
+        "--no-wandb-checkpoints",
+        dest="wandb_checkpoints",
+        action="store_false",
+        help="do not upload each epoch's checkpoint as a W&B artifact",
+    )
     return parser.parse_args(argv)

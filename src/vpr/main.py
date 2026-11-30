@@ -34,6 +34,9 @@ def _validate_args(args):
 def main(argv=None):
     args = parse_args(argv)
     _validate_args(args)
+    # wandb: references are downloaded into the output directory first.
+    args.resume = tracking.resolve_checkpoint(args.resume, args, "resume")
+    args.checkpoint = tracking.resolve_checkpoint(args.checkpoint, args, "evaluate")
     seed_everything(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}; input resolution: 224x224")

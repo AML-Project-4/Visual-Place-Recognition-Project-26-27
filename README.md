@@ -175,7 +175,7 @@ export WANDB_API_KEY=...            # from https://wandb.ai/authorize
 python -m vpr --mode train \
   --train-dir data/gsv_xs/train \
   --output-dir artifacts/my-run \
-  --wandb --wandb-entity VPR-AML2026 --wandb-project vpr-project \
+  --wandb --wandb-entity VPR-AML2026 --wandb-project vpr \
   --wandb-run-name resnet50-gem-full
 ```
 
@@ -186,6 +186,33 @@ checkpoint, so `--resume` continues the same W&B run. Evaluation logs a results
 table. Runs go to the shared `VPR-AML2026` team by default (change it with
 `--wandb-entity`); `--wandb-group` groups related runs. Without
 `--wandb`, nothing is sent and `wandb` is not imported.
+
+### Checkpoints on W&B
+
+With `--wandb`, every epoch's `last.pt` is also uploaded as a model artifact
+named `ckpt-<run id>` (the id is the last part of the run URL). Each version is
+tagged `latest` and `epoch-N`, and `best` when validation R@1 improved, and
+records the epoch, recall, backbone and aggregator. Disable uploads with
+`--no-wandb-checkpoints`.
+
+`--resume` and `--checkpoint` accept these artifacts as well as local paths; the
+file is downloaded into `<output-dir>/wandb_checkpoints/` first (this needs
+`WANDB_API_KEY`, even without `--wandb`):
+
+```bash
+# continue a run from its newest checkpoint (also continues the same W&B run)
+python -m vpr --mode train --output-dir artifacts/my-run --epochs 6 \
+  --resume wandb:ckpt-kcz5sfh9:latest --wandb
+
+# evaluate a teammate's best model
+python -m vpr --mode evaluate --checkpoint wandb:ckpt-kcz5sfh9:best \
+  --output-dir artifacts/eval-kcz5sfh9
+```
+
+Short references use `--wandb-entity`/`--wandb-project`; the full form
+`wandb:<entity>/<project>/ckpt-<id>:<alias>` also works. Local checkpoints are
+still written as before, so W&B is a shared, persistent copy rather than a
+requirement.
 
 ## Evaluation
 

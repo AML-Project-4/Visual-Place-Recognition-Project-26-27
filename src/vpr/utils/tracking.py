@@ -4,9 +4,18 @@ Enabled with `--wandb`. Authentication comes from the `WANDB_API_KEY`
 environment variable; set `WANDB_MODE=offline` to log locally without a key
 (sync later with `wandb sync`). When `--wandb` is off, `wandb` is never imported
 and every helper here is a no-op.
+
+Checkpoints: with `--wandb`, each epoch's `last.pt` is also uploaded as a model
+artifact named `ckpt-<run id>` (aliases `latest`, `epoch-N`, and `best` when
+validation R@1 improved). `--resume` / `--checkpoint` accept references such as
+`wandb:ckpt-<run id>:latest`, downloaded by `resolve_checkpoint`.
 """
 
 import os
+from pathlib import Path
+
+WANDB_PREFIX = "wandb:"
+CHECKPOINT_FILE = "checkpoint.pt"
 
 
 def init_run(args, job_type):
@@ -55,6 +64,11 @@ def init_run(args, job_type):
     return run
 
 
+def _require_api_key(purpose):
+    if not os.environ.get("WANDB_API_KEY"):
+        raise RuntimeError(f"{purpose} requires the WANDB_API_KEY environment variable.")
+
+
 def log(run, metrics):
     if run is not None:
         run.log(metrics)
@@ -81,6 +95,72 @@ def log_benchmark_results(run, all_results):
                     key = f"eval/{model_name}/{dataset_name}/{subset_name}/{recall}"
                     run.summary[key] = metrics[recall]
     run.log({"eval/results": table})
+
+
+def checkpoint_artifact_name(run):
+    return f"ckpt-{run.id}"
+
+
+def log_checkpoint(run, path, epoch, val_recalls, best_recall, improved, args):
+    """Upload a checkpoint as a new version of this run's model artifact.
+
+    The file is copied to W&B's staging area right away, so overwriting it at the
+    next epoch is safe while the upload continues in the background.
+    """
+    if run is None or not args.wandb_checkpoints:
+        return
+    import wandb
+
+    artifact = wandb.Artifact(
+        checkpoint_artifact_name(run),
+        type="model",
+        metadata={
+            "epoch": epoch,
+            "validation_R@1": val_recalls[0],
+            "best_validation_R@1": best_recall,
+            "backbone": args.backbone,
+            "aggregator": args.aggregator,
+            "backbone_training": args.backbone_training,
+        },
+    )
+    artifact.add_file(str(path), name=CHECKPOINT_FILE)
+    aliases = ["latest", f"epoch-{epoch}"] + (["best"] if improved else [])
+    run.log_artifact(artifact, aliases=aliases)
+    if epoch == 1 or improved:
+        print(
+            f"Checkpoint uploaded to W&B: {WANDB_PREFIX}{checkpoint_artifact_name(run)}"
+            f":{'best' if improved else 'latest'}"
+        )
+
+
+def is_wandb_reference(value):
+    return isinstance(value, str) and value.startswith(WANDB_PREFIX)
+
+
+def resolve_checkpoint(value, args, purpose):
+    """Return a local checkpoint path, downloading `wandb:` references first.
+
+    Accepted forms: `wandb:ckpt-<id>:<alias>` (uses --wandb-entity/--wandb-project)
+    or `wandb:<entity>/<project>/ckpt-<id>:<alias>`. Plain paths pass through.
+    """
+    if value is None:
+        return None
+    if not is_wandb_reference(value):
+        return Path(value)
+    _require_api_key(f"Downloading {value}")
+    import wandb
+
+    reference = value[len(WANDB_PREFIX):]
+    if "/" not in reference:
+        reference = f"{args.wandb_entity}/{args.wandb_project}/{reference}"
+    if ":" not in reference.rsplit("/", 1)[-1]:
+        reference += ":latest"
+    artifact = wandb.Api().artifact(reference, type="model")
+    target = Path(args.output_dir) / "wandb_checkpoints" / purpose / artifact.name.replace(":", "_")
+    artifact.download(root=str(target))
+    path = target / CHECKPOINT_FILE
+    print(f"Downloaded {reference} -> {path}")
+    return path
 
 
 def finish(run):

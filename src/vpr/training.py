@@ -278,6 +278,10 @@ def train(args, device):
             _save_epoch_checkpoints(
                 model, optimizer, scaler, epoch, best_recall, improved, args
             )
+            tracking.log_checkpoint(
+                run, args.output_dir / "last.pt", epoch, val_recalls,
+                best_recall, improved, args,
+            )
             write_json_atomic(
                 history_path, _history_payload(args, history, best_epoch, best_recall)
             )

@@ -2,6 +2,7 @@
 
 import torch
 from torchvision import models
+from collections import OrderedDict
 
 
 class ResNetBackbone(torch.nn.Module):
@@ -19,12 +20,15 @@ class ResNetBackbone(torch.nn.Module):
             raise ValueError(f"Unsupported backbone: {name}")
 
         self.name = name
-        self.model = resnet
+        
+        # Crop to conv4 (layer3)
+        children = OrderedDict(resnet.named_children())
+        keep = ["conv1", "bn1", "relu", "maxpool", "layer1", "layer2", "layer3"]
+        self.model = torch.nn.Sequential(OrderedDict((k, children[k]) for k in keep))
+        
         for parameter in self.model.parameters():
             parameter.requires_grad_(trainable)
 
     def forward(self, images):
-        """Return the required spatial feature map from the ResNet backbone."""
-        raise NotImplementedError(
-            "Implement the required ResNet truncation and return its feature map."
-        )
+        """Return the conv4 (layer3) feature map: [B, out_channels, H/16, W/16]."""
+        return self.model(images)

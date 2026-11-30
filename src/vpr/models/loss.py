@@ -1,6 +1,7 @@
 import torch
 
 def contrastive_loss(descriptors, labels, margin=0.5):
+    descriptors = descriptors.float()
     similarity = descriptors @ descriptors.T
     
     same_place = labels[:, None] == labels[None, :]                     # [N, N] bool
@@ -8,9 +9,9 @@ def contrastive_loss(descriptors, labels, margin=0.5):
     positive_mask = same_place & ~upper         # same place, different image
     negative_mask = ~same_place & ~upper        # different places    
         
-    # TODO: Explore using avg instead of sum so negative pairs don't dominate the loss (although the margin should help with that)
+    # Using avg to avoid exploding loss
     loss = 0.0
-    loss += torch.clamp(similarity[negative_mask] - margin, min=0).sum() 
-    loss -= similarity[positive_mask].sum()
+    loss += torch.clamp(similarity[negative_mask] - margin, min=0).mean() 
+    loss -= similarity[positive_mask].mean()
     
     return loss

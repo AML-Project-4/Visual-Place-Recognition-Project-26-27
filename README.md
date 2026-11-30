@@ -74,18 +74,11 @@ data/
             └── queries_overcast/
 ```
 
-## Student implementation tasks
+## Training
 
-The training and evaluation entry point is [`src/vpr/main.py`](./src/vpr/main.py) (run as `python -m vpr` or `vpr-project`). Before using it, complete the marked model and loss methods:
-
-- [`ResNetBackbone.forward`](./src/vpr/models/backbones/resnet.py): implement the required ResNet truncation and return its spatial feature map.
-- [`GeM.forward`](./src/vpr/models/aggregators/gem.py): implement GeM pooling. Global average pooling is already available as the `avg` aggregation.
-- [`contrastive_loss`](./src/vpr/models/loss.py): implement the contrastive objective chosen  for the project and return a differentiable scalar loss.
-
-These TODOs are deliberate. Training and evaluation will raise
-`NotImplementedError` until the relevant methods are completed.
-
-Once implemented, a basic training command is:
+The training and evaluation entry point is
+[`src/vpr/main.py`](./src/vpr/main.py) (run as `python -m vpr` or
+`vpr-project`). A basic training command is:
 
 ```bash
 python -m vpr --mode train \
@@ -124,6 +117,54 @@ Checkpoints contain the model, optimizer, mixed-precision scaler, and random
 number generator states. Keep the output directory on persistent storage (such
 as Google Drive in Colab) if you need to resume after a runtime interruption.
 
+## Contrastive loss
+
+The objective is implemented in
+[`contrastive_loss`](./src/vpr/models/loss.py) and trains the descriptors so
+that images of the same place are similar and images of different places are
+not.
+
+**Batch composition.** Each training batch holds `--batch-size` distinct places
+with `--images-per-place` images each (by default 32 × 4 = 128 images). Every
+image carries its place index as label, so the pairs in a batch are:
+
+- *positive pairs*: two different images of the same place;
+- *negative pairs*: two images of different places.
+
+**Similarity matrix.** Descriptors are L2-normalised by the model, so cosine
+similarity is a single matrix product, computed in float32 to stay stable under
+mixed precision:
+
+```python
+similarity = descriptors @ descriptors.T          # [N, N], s_ij = cos(d_i, d_j)
+same_place = labels[:, None] == labels[None, :]   # [N, N] pair masks
+```
+
+Since the matrix is symmetric and `s_ii = 1`, only the unique pairs `i < j` are
+used (one triangle of the matrix, without the diagonal).
+
+**Objective.** With `P` the positive pairs, `N` the negative pairs and `m` the
+margin (`--similarity-margin`, default 0.5):
+
+```text
+L = − mean_{(i,j) ∈ P} s_ij  +  mean_{(i,j) ∈ N} max(0, s_ij − m)
+```
+
+- The positive term pulls images of the same place together (higher
+  similarity lowers the loss).
+- The negative term pushes different places apart, but only while their
+  similarity is above the margin; negatives already below `m` contribute
+  nothing, so training focuses on the confusing pairs.
+- Each term is averaged over its own pairs rather than summed. A batch has far
+  more negative than positive pairs (≈ 7,900 vs. ≈ 190 for 128 images), so
+  summing would let negatives dominate and makes the gradient scale with the
+  batch size; in practice it blew up the weights and produced NaN losses under
+  fp16.
+
+Because of the `−s` positive term the loss lies in `[−1, 2 − m]` and is
+usually negative once training progresses; lower is better (−1 means every
+positive pair is identical and every negative pair is below the margin).
+
 ## Experiment tracking (Weights & Biases, optional)
 
 Install the extra with `python -m pip install -e ".[wandb]"`, export your API
@@ -148,8 +189,7 @@ table. Runs go to the shared `VPR-AML2026` team by default (change it with
 
 ## Evaluation
 
-After implementing the model and loss TODOs, evaluate the pretrained ImageNet
-baseline and a trained checkpoint together:
+Evaluate the pretrained ImageNet baseline and a trained checkpoint together:
 
 ```bash
 python -m vpr --mode evaluate \

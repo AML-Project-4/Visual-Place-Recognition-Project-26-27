@@ -1,7 +1,17 @@
-
+import torch
 
 def contrastive_loss(descriptors, labels, margin=0.5):
-    """TODO: implement the project's contrastive objective and return a scalar loss."""
-    raise NotImplementedError(
-        "Students should implement the contrastive loss using descriptors, labels, and margin."
-    )
+    descriptors = descriptors.float()
+    similarity = descriptors @ descriptors.T
+    
+    same_place = labels[:, None] == labels[None, :]                     # [N, N] bool
+    upper = torch.triu(torch.ones_like(same_place), diagonal=1)         # diagonal and upper triangle, so we don't double count pairs
+    positive_mask = same_place & ~upper         # same place, different image
+    negative_mask = ~same_place & ~upper        # different places    
+        
+    # Using avg to avoid exploding loss
+    loss = 0.0
+    loss += torch.clamp(similarity[negative_mask] - margin, min=0).mean() 
+    loss -= similarity[positive_mask].mean()
+    
+    return loss

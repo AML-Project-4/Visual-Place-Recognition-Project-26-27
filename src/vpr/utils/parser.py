@@ -3,6 +3,8 @@
 import argparse
 from pathlib import Path
 
+from vpr.models.vpr_model_factory import AGGREGATORS, BACKBONES
+
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(
@@ -10,7 +12,13 @@ def parse_args(argv=None):
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("--mode", choices=("evaluate", "train"), required=True)
-    parser.add_argument("--backbone", choices=("resnet18", "resnet50"), default="resnet50")
+    parser.add_argument("--backbone", choices=sorted(BACKBONES), default="resnet50")
+    parser.add_argument(
+        "--aggregator",
+        choices=sorted(AGGREGATORS),
+        default="gem",
+        help="pooling/aggregation layer of the trained model",
+    )
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     parser.add_argument("--train-dir", type=Path, default=Path("data/gsv_xs/train"))
     parser.add_argument("--checkpoint", type=Path, help="trained checkpoint to evaluate")
@@ -44,4 +52,18 @@ def parse_args(argv=None):
         help="negative-pair cosine-similarity margin",
     )
     parser.add_argument("--seed", type=int, default=42)
+
+    wandb_group = parser.add_argument_group(
+        "Weights & Biases",
+        "optional experiment tracking; the API key is read from WANDB_API_KEY",
+    )
+    wandb_group.add_argument("--wandb", action="store_true", help="log the run to W&B")
+    wandb_group.add_argument("--wandb-project", default="vpr-project")
+    wandb_group.add_argument(
+        "--wandb-entity",
+        default="VPR-AML2026",
+        help="W&B team (shared project org) or user",
+    )
+    wandb_group.add_argument("--wandb-run-name", help="run name; omit for a random W&B name")
+    wandb_group.add_argument("--wandb-group", help="group related runs, e.g. one per backbone")
     return parser.parse_args(argv)

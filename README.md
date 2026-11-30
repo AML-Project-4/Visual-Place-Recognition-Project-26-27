@@ -89,9 +89,14 @@ Once implemented, a basic training command is:
 
 ```bash
 python -m vpr --mode train \
+  --backbone resnet50 --aggregator gem \
   --train-dir data/gsv_xs/train \
   --output-dir artifacts/my-run
 ```
+
+The backbone and aggregator are stored in the checkpoint, so evaluation
+rebuilds the right model automatically; `--resume` must use the same
+`--backbone` and `--aggregator` as the original run.
 
 Images are resized to 224 × 224 for both training and evaluation. During
 training, a place-disjoint GSV-XS validation split is used to track recall and
@@ -118,6 +123,28 @@ python -m vpr --mode train \
 Checkpoints contain the model, optimizer, mixed-precision scaler, and random
 number generator states. Keep the output directory on persistent storage (such
 as Google Drive in Colab) if you need to resume after a runtime interruption.
+
+## Experiment tracking (Weights & Biases, optional)
+
+Install the extra with `python -m pip install -e ".[wandb]"`, export your API
+key, and add `--wandb` to a train or evaluate command:
+
+```bash
+export WANDB_API_KEY=...            # from https://wandb.ai/authorize
+python -m vpr --mode train \
+  --train-dir data/gsv_xs/train \
+  --output-dir artifacts/my-run \
+  --wandb --wandb-entity VPR-AML2026 --wandb-project vpr-project \
+  --wandb-run-name resnet50-gem-full
+```
+
+The key is only read from `WANDB_API_KEY`; set `WANDB_MODE=offline` to log
+locally without a key and upload later with `wandb sync`. Training logs the
+per-step loss and per-epoch validation recall; the run id is stored in the
+checkpoint, so `--resume` continues the same W&B run. Evaluation logs a results
+table. Runs go to the shared `VPR-AML2026` team by default (change it with
+`--wandb-entity`); `--wandb-group` groups related runs. Without
+`--wandb`, nothing is sent and `wandb` is not imported.
 
 ## Evaluation
 

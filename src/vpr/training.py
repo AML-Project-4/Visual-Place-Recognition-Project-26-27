@@ -18,6 +18,7 @@ from vpr.datasets.transforms import make_transform
 from vpr.evaluation import validation_recall
 from vpr.models import build_model
 from vpr.models.loss import contrastive_loss
+from vpr.utils import tracking
 from vpr.utils.misc import write_json_atomic
 
 
@@ -107,7 +108,7 @@ def build_training_components(args, device):
     """Return (model, optimizer, grad scaler) for a training run."""
     model = build_model(
         args.backbone,
-        "gem",
+        args.aggregator,
         # ImageNet weights only for a fresh run; a resume loads its own weights.
         pretrained=args.resume is None,
         backbone_training=args.backbone_training,
@@ -122,8 +123,11 @@ def build_training_components(args, device):
     return model, optimizer, scaler
 
 
-def train_one_epoch(model, loader, optimizer, scaler, device, args):
-    """Run up to `steps_per_epoch` mixed-precision steps; return the mean loss."""
+def train_one_epoch(model, loader, optimizer, scaler, device, args, run=None, epoch=1):
+    """Run up to `steps_per_epoch` mixed-precision steps; return the mean loss.
+
+    If a W&B `run` is given, the per-step loss is logged against a global step.
+    """
     model.train()  # VPRModel.train keeps BatchNorm layers in eval mode.
     loss_total, steps = 0.0, 0
     for images, labels in loader:
@@ -143,8 +147,17 @@ def train_one_epoch(model, loader, optimizer, scaler, device, args):
         scaler.step(optimizer)
         scaler.update()
 
-        loss_total += loss.item()
+        loss_value = loss.item()
+        loss_total += loss_value
         steps += 1
+        tracking.log(
+            run,
+            {
+                "global_step": (epoch - 1) * args.steps_per_epoch + steps,
+                "train/loss": loss_value,
+                "train/lr": optimizer.param_groups[0]["lr"],
+            },
+        )
         if steps >= args.steps_per_epoch:
             break
 
@@ -174,6 +187,7 @@ def _history_payload(args, history, best_epoch, best_recall):
     return {
         "backbone_training": args.backbone_training,
         "backbone": args.backbone,
+        "aggregator": args.aggregator,
         "similarity_margin": args.similarity_margin,
         "training_args": {
             "epochs": args.epochs,
@@ -218,32 +232,54 @@ def train(args, device):
     history_path = args.output_dir / "training_history.json"
     history, best_epoch = load_history(args, start_epoch)
 
-    for epoch in range(start_epoch, args.epochs + 1):
-        mean_loss = train_one_epoch(model, loader, optimizer, scaler, device, args)
-        val_recalls = validation_recall(model, places, validation_ids, device, args)
+    # Started after resuming so a restored W&B run id continues the same run.
+    run = tracking.init_run(args, job_type="train")
+    try:
+        for epoch in range(start_epoch, args.epochs + 1):
+            mean_loss = train_one_epoch(
+                model, loader, optimizer, scaler, device, args, run=run, epoch=epoch
+            )
+            val_recalls = validation_recall(model, places, validation_ids, device, args)
 
-        improved = val_recalls[0] >= best_recall
-        if improved:
-            best_recall = val_recalls[0]
-            best_epoch = epoch
-        history.append(
-            {
-                "epoch": epoch,
-                "mean_train_loss": mean_loss,
-                "validation_R@1": val_recalls[0],
-                "validation_R@5": val_recalls[1],
-                "validation_R@10": val_recalls[2],
-                "validation_R@20": val_recalls[3],
-            }
-        )
-        print(
-            f"Epoch {epoch}/{args.epochs}: loss={mean_loss:.4f}, "
-            f"validation R@1/R@5/R@10/R@20={val_recalls}"
-        )
+            improved = val_recalls[0] >= best_recall
+            if improved:
+                best_recall = val_recalls[0]
+                best_epoch = epoch
+            history.append(
+                {
+                    "epoch": epoch,
+                    "mean_train_loss": mean_loss,
+                    "validation_R@1": val_recalls[0],
+                    "validation_R@5": val_recalls[1],
+                    "validation_R@10": val_recalls[2],
+                    "validation_R@20": val_recalls[3],
+                }
+            )
+            print(
+                f"Epoch {epoch}/{args.epochs}: loss={mean_loss:.4f}, "
+                f"validation R@1/R@5/R@10/R@20={val_recalls}"
+            )
+            tracking.log(
+                run,
+                {
+                    "epoch": epoch,
+                    "train_epoch/loss": mean_loss,
+                    **{
+                        f"val/R@{n}": recall
+                        for n, recall in zip((1, 5, 10, 20), val_recalls)
+                    },
+                    "val/best_R@1": best_recall,
+                },
+            )
+            if run is not None:
+                run.summary["best_epoch"] = best_epoch
+                run.summary["best_validation_R@1"] = best_recall
 
-        _save_epoch_checkpoints(
-            model, optimizer, scaler, epoch, best_recall, improved, args
-        )
-        write_json_atomic(
-            history_path, _history_payload(args, history, best_epoch, best_recall)
-        )
+            _save_epoch_checkpoints(
+                model, optimizer, scaler, epoch, best_recall, improved, args
+            )
+            write_json_atomic(
+                history_path, _history_payload(args, history, best_epoch, best_recall)
+            )
+    finally:
+        tracking.finish(run)

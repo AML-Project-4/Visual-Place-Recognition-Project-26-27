@@ -33,8 +33,10 @@ def save_checkpoint(path, model, optimizer, scaler, epoch, best_recall, args):
         "seed": args.seed,
         "backbone_training": args.backbone_training,
         "backbone": args.backbone,
+        "aggregator": args.aggregator,
         "similarity_margin": args.similarity_margin,
         "training_split_hash": getattr(args, "training_split_hash", None),
+        "wandb_run_id": getattr(args, "wandb_run_id", None),
         "training_config": training_config(args),
         "python_rng_state": random.getstate(),
         "numpy_rng_state": np.random.get_state(),
@@ -53,6 +55,9 @@ def check_resume_compatibility(checkpoint, args):
         raise ValueError("Resume checkpoint backbone mode does not match --backbone-training.")
     if checkpoint.get("backbone", "resnet50") != args.backbone:
         raise ValueError("Resume checkpoint architecture does not match --backbone.")
+    # Checkpoints saved before --aggregator existed were always GeM.
+    if checkpoint.get("aggregator", "gem") != args.aggregator:
+        raise ValueError("Resume checkpoint aggregator does not match --aggregator.")
     if checkpoint.get("similarity_margin") != args.similarity_margin:
         raise ValueError("Resume checkpoint similarity margin does not match --similarity-margin.")
 
@@ -102,6 +107,8 @@ def resume_training(args, model, optimizer, scaler, device):
     if "scaler_state_dict" in checkpoint:
         scaler.load_state_dict(checkpoint["scaler_state_dict"])
     restore_rng_state(checkpoint)
+    # Continue the same W&B run (if the checkpoint was tracked and --wandb is on).
+    args.wandb_run_id = checkpoint.get("wandb_run_id")
     start_epoch = checkpoint["epoch"] + 1
     print(f"Resuming at epoch {start_epoch} from {args.resume}")
     return start_epoch, checkpoint["best_validation_recall_at_1"]

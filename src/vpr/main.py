@@ -6,6 +6,7 @@ from vpr.evaluation import evaluate_benchmarks
 from vpr.models import build_model
 from vpr.utils.parser import parse_args
 from vpr.training import train
+from vpr.utils import tracking
 from vpr.utils.misc import seed_everything, write_json_atomic
 
 
@@ -46,6 +47,8 @@ def main(argv=None):
         if args.checkpoint
         else None
     )
+    # Architecture comes from the checkpoint metadata when one is given, so the
+    # baseline uses the same backbone and the trained model is rebuilt exactly.
     backbone_name = checkpoint.get("backbone", args.backbone) if checkpoint else args.backbone
     models_to_evaluate = [
         (
@@ -61,30 +64,37 @@ def main(argv=None):
     if checkpoint is not None:
         if "backbone_training" not in checkpoint or "model_state_dict" not in checkpoint:
             raise ValueError("The checkpoint is missing model or backbone metadata.")
+        # Checkpoints saved before --aggregator existed were always GeM.
+        aggregator_name = checkpoint.get("aggregator", "gem")
         tuned = build_model(
             backbone_name,
-            "gem",
+            aggregator_name,
             backbone_training=checkpoint["backbone_training"],
         ).to(device)
         tuned.load_state_dict(checkpoint["model_state_dict"])
         models_to_evaluate.append(
             (
-                f"GSV-XS {backbone_name} + GeM "
+                f"GSV-XS {backbone_name} + {aggregator_name} "
                 f"({checkpoint['backbone_training']} backbone)",
                 tuned,
             )
         )
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    all_results = {}
-    for model_name, model in models_to_evaluate:
-        print(f"\nEvaluating {model_name}")
-        all_results[model_name] = evaluate_benchmarks(
-            model, args.data_root, device, args
-        )
-    result_path = args.output_dir / "results.json"
-    write_json_atomic(result_path, all_results)
-    print(f"Saved metrics to {result_path}")
+    run = tracking.init_run(args, job_type="evaluate")
+    try:
+        all_results = {}
+        for model_name, model in models_to_evaluate:
+            print(f"\nEvaluating {model_name}")
+            all_results[model_name] = evaluate_benchmarks(
+                model, args.data_root, device, args
+            )
+        result_path = args.output_dir / "results.json"
+        write_json_atomic(result_path, all_results)
+        print(f"Saved metrics to {result_path}")
+        tracking.log_benchmark_results(run, all_results)
+    finally:
+        tracking.finish(run)
 
 
 if __name__ == "__main__":

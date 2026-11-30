@@ -17,6 +17,9 @@ dependencies = [
     "torchvision>=0.17",
 ]
 
+[project.optional-dependencies]
+wandb = ["wandb>=0.17"]
+
 [project.scripts]
 vpr-project = "vpr.main:main"
 vpr-download = "vpr.utils.download:main"

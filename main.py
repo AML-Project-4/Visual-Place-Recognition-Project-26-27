@@ -1,14 +1,12 @@
 """Main command-line entry point for the VPR project experiments."""
 
-import json
-
 import torch
 
 from evaluation import evaluate_benchmarks
 from models import build_model
 from parser import parse_args
 from training import train
-from utils import seed_everything
+from utils import seed_everything, write_json_atomic
 
 
 def _validate_args(args):
@@ -30,12 +28,6 @@ def _validate_args(args):
         raise ValueError("--checkpoint is for evaluation; use --resume when training.")
     if args.mode == "evaluate" and args.resume is not None:
         raise ValueError("--resume is only valid with --mode train.")
-
-
-def _write_results(path, results):
-    temporary_path = path.with_suffix(".tmp")
-    temporary_path.write_text(json.dumps(results, indent=2) + "\n")
-    temporary_path.replace(path)
 
 
 def main(argv=None):
@@ -91,7 +83,7 @@ def main(argv=None):
             model, args.data_root, device, args
         )
     result_path = args.output_dir / "results.json"
-    _write_results(result_path, all_results)
+    write_json_atomic(result_path, all_results)
     print(f"Saved metrics to {result_path}")
 
 

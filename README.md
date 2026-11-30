@@ -55,11 +55,11 @@ data/
 The training and evaluation entry point is [`main.py`](./main.py). Before using
 it, complete the marked model and loss methods:
 
-- [`ResNetDescriptor.extract_features`](./models/resnet.py): implement the
+- [`ResNetBackbone.forward`](./models/backbones/resnet.py): implement the
   required ResNet truncation and return its spatial feature map.
-- [`ResNetDescriptor.gem_pool`](./models/resnet.py): implement GeM pooling.
+- [`GeM.forward`](./models/aggregators/gem.py): implement GeM pooling.
   Global average pooling is already available as the `avg` aggregation.
-- [`contrastive_loss`](./utils.py): implement the contrastive objective chosen
+- [`contrastive_loss`](./models/loss.py): implement the contrastive objective chosen
   for the project and return a differentiable scalar loss.
 
 These TODOs are deliberate. Training and evaluation will raise

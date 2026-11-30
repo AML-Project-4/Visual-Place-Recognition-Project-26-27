@@ -11,7 +11,7 @@ from torch.utils.data import DataLoader
 from datasets.train_dataset import PlaceDataset, group_gsv_images
 from datasets.transforms import make_transform
 from evaluation import validation_recall
-from models import ResNetDescriptor
+from models import build_model
 from utils import contrastive_loss, save_checkpoint
 
 
@@ -91,11 +91,11 @@ def train(args, device):
         drop_last=True,
     )
 
-    model = ResNetDescriptor(
+    model = build_model(
+        args.backbone,
         "gem",
         pretrained=args.resume is None,
         backbone_training=args.backbone_training,
-        backbone_name=args.backbone,
     ).to(device)
     optimizer = torch.optim.SGD(
         (parameter for parameter in model.parameters() if parameter.requires_grad),

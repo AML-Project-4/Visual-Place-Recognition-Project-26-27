@@ -6,10 +6,10 @@ import shutil
 import gdown
 
 URLS = {
-    "tokyo_xs": "https://drive.google.com/file/d/15QB3VNKj93027UAQWv7pzFQO1JDCdZj2/view?usp=share_link",
-    "sf_xs": "https://drive.google.com/file/d/1tQqEyt3go3vMh4fj_LZrRcahoTbzzH-y/view?usp=share_link",
-    "gsv_xs": "https://drive.google.com/file/d/1q7usSe9_5xV5zTfN-1In4DlmF5ReyU_A/view?usp=share_link",
-    "svox": "https://drive.google.com/file/d/16iuk8voW65GaywNUQlWAbDt6HZzAJ_t9/view?usp=drive_link"
+    "tokyo_xs": "https://drive.google.com/file/d/16FCz-rh6ywLfFmGD_VtiSLo-Vet8DzlY/view?usp=sharing",
+    "sf_xs": "https://drive.google.com/file/d/1-S482w3L0fDYPxBTfxCNroUN6ySOgZ2Q/view?usp=sharing",
+    "gsv_xs": "https://drive.google.com/file/d/1eByA2OAavRhnNtKGNTGGLZ9CUFTqCB1L/view?usp=sharing",
+    "svox": "https://drive.google.com/file/d/1v7BB23Zh_jPk0gJH4p-cBoWeRKPdUJsO/view?usp=sharing"
 }
 
 

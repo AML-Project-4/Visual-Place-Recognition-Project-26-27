@@ -11,7 +11,9 @@ def contrastive_loss(descriptors, labels, margin=0.5):
         
     # Using avg to avoid exploding loss
     loss = 0.0
-    loss += torch.clamp(similarity[negative_mask] - margin, min=0).mean() 
-    loss -= similarity[positive_mask].mean()
+    positive_term = -similarity[positive_mask].mean()
+    negative = torch.clamp(similarity[negative_mask] - margin, min=0)
+    negative_term = negative.sum() / (negative > 0).sum().clamp(min=1)  # avoid division by zero
+    loss = positive_term + negative_term
     
     return loss

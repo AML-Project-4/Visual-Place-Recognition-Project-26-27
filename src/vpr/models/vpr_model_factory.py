@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from vpr.models.aggregators import AvgPool, GeM
+from vpr.models.aggregators import AvgPool, GeM, NetVLAD
 from vpr.models.backbones import ResNetBackbone
 from vpr.models.vpr_model import VPRModel
 
@@ -14,6 +14,7 @@ BACKBONES = {
 AGGREGATORS = {
     "gem": GeM,
     "avg": AvgPool,
+    "netvlad": NetVLAD,
 }
 
 

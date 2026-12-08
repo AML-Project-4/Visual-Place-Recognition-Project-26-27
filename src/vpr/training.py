@@ -113,12 +113,18 @@ def build_training_components(args, device):
         pretrained=args.resume is None,
         backbone_training=args.backbone_training,
     ).to(device)
-    optimizer = torch.optim.SGD(
-        (parameter for parameter in model.parameters() if parameter.requires_grad),
-        lr=args.learning_rate,
-        momentum=0.9,
-        weight_decay=args.weight_decay,
-    )
+    parameters = [parameter for parameter in model.parameters() if parameter.requires_grad]
+    if args.optimizer == "adamw":
+        optimizer = torch.optim.AdamW(
+            parameters, lr=args.learning_rate, weight_decay=args.weight_decay
+        )
+    else:
+        optimizer = torch.optim.SGD(
+            parameters,
+            lr=args.learning_rate,
+            momentum=0.9,
+            weight_decay=args.weight_decay,
+        )
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     return model, optimizer, scaler
 
@@ -194,6 +200,7 @@ def _history_payload(args, history, best_epoch, best_recall):
             "steps_per_epoch": args.steps_per_epoch,
             "batch_size_places": args.batch_size,
             "images_per_place": args.images_per_place,
+            "optimizer": args.optimizer,
             "learning_rate": args.learning_rate,
             "weight_decay": args.weight_decay,
             "seed": args.seed,

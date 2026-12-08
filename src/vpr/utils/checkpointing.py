@@ -17,6 +17,8 @@ def training_config(args):
         "learning_rate": args.learning_rate,
         "weight_decay": args.weight_decay,
         "seed": args.seed,
+        # Checkpoints saved before --optimizer existed have no key here (always SGD).
+        "optimizer": getattr(args, "optimizer", "sgd"),
     }
 
 

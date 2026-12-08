@@ -2,5 +2,6 @@
 
 from vpr.models.aggregators.avg_pool import AvgPool
 from vpr.models.aggregators.gem import GeM
+from vpr.models.aggregators.salad import Salad
 
-__all__ = ["AvgPool", "GeM"]
+__all__ = ["AvgPool", "GeM", "Salad"]

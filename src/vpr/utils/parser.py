@@ -65,6 +65,12 @@ def parse_args(argv=None):
         help="negative-pair cosine-similarity margin",
     )
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--optimizer",
+        choices=("sgd", "adamw"),
+        default="sgd",
+        help="sgd: SGD with momentum 0.9; adamw: AdamW, as in the SALAD paper",
+    )
 
     wandb_group = parser.add_argument_group(
         "Weights & Biases",

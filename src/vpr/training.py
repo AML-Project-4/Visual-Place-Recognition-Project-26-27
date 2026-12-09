@@ -1,7 +1,8 @@
 """GSV-XS training loop.
 
 `train` is the entry point; it chains the steps below:
-data split -> loader -> model/optimizer -> (optional resume) -> epoch loop.
+data split -> loader -> model/optimizer -> (NetVLAD initialization or resume)
+-> epoch loop.
 Checkpoint persistence and resume checks live in `vpr.utils.checkpointing`.
 """
 
@@ -224,10 +225,67 @@ def _save_epoch_checkpoints(model, optimizer, scaler, epoch, best_recall, improv
 # Entry point
 # --------------------------------------------------------------------------- #
 
+@torch.no_grad()
+def initialize_netvlad(model, loader, device, args):
+    """Fit NetVLAD's initial clusters on local training descriptors only."""
+    was_training = model.training
+    model.eval()
+    descriptors = []
+    images_seen = 0
+    max_images = 500
+    descriptors_per_image = 20
+
+    try:
+        for images, _ in loader:
+            images = images.flatten(0, 1)
+            images = images[:max_images - images_seen]
+
+            # Extract features in smaller batches to limit GPU memory.
+            for batch in images.split(16):
+                features = model.backbone(batch.to(device))
+
+                # Use the same input normalization as NetVLAD.forward().
+                if model.aggregator.normalize_input:
+                    features = torch.nn.functional.normalize(
+                        features, p=2, dim=1
+                    )
+
+                B, C, H, W = features.shape
+                # [B, C, H, W] -> [B, H*W, C]
+                features = features.flatten(2).transpose(1, 2)
+
+                indices = torch.randperm(
+                    H * W, device=features.device
+                )[:descriptors_per_image]
+                sampled = features[:, indices, :]
+                descriptors.append(sampled.reshape(-1, C).float().cpu())
+
+            images_seen += len(images)
+            if images_seen >= max_images:
+                break
+
+        if not descriptors:
+            raise RuntimeError("No training descriptors collected for NetVLAD.")
+
+        traindescs = torch.cat(descriptors).numpy()
+        if len(traindescs) < model.aggregator.num_clusters:
+            raise ValueError("Too few training descriptors for NetVLAD K-means.")
+
+        print("Initializing NetVLAD with", traindescs.shape)
+        model.aggregator.init_params(traindescs, seed=args.seed)
+        print("NetVLAD alpha:", model.aggregator.alpha)
+    finally:
+        model.train(was_training)
+
+
 def train(args, device):
     places, training_ids, validation_ids = split_places(args)
     loader = build_train_loader(places, training_ids, args, device)
     model, optimizer, scaler = build_training_components(args, device)
+
+    # Initialize NetVLAD only for fresh runs; resumes load learned parameters.
+    if args.aggregator == "netvlad" and args.resume is None:
+        initialize_netvlad(model, loader, device, args)
 
     start_epoch, best_recall = 1, -1.0
     if args.resume:

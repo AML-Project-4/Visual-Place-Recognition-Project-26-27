@@ -44,7 +44,10 @@ def split_places(args):
     if val_count >= len(all_ids):
         raise ValueError("The validation split leaves no training places.")
     validation_ids = sorted(shuffled_ids[:val_count].tolist())
-    training_ids = sorted(shuffled_ids[val_count:].tolist())
+    eligible_training_ids = shuffled_ids[val_count:]
+    # shuffled_ids is already a seeded permutation, so its first places are a random subset.
+    train_count = max(1, round(len(eligible_training_ids) * args.train_fraction))
+    training_ids = sorted(eligible_training_ids[:train_count].tolist())
 
     split_payload = json.dumps(
         {"train": training_ids, "validation": validation_ids},

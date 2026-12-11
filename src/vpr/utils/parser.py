@@ -71,6 +71,12 @@ def parse_args(argv=None):
         default="sgd",
         help="sgd: SGD with momentum 0.9; adamw: AdamW, as in the SALAD paper",
     )
+    parser.add_argument(
+        "--train-fraction",
+        type=float,
+        default=1.0,
+        help="fraction of the training dataset to use for grid search for hyperparameters",
+    )
 
     wandb_group = parser.add_argument_group(
         "Weights & Biases",

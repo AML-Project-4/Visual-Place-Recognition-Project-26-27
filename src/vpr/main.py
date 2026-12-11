@@ -29,6 +29,8 @@ def _validate_args(args):
         raise ValueError("--checkpoint is for evaluation; use --resume when training.")
     if args.mode == "evaluate" and args.resume is not None:
         raise ValueError("--resume is only valid with --mode train.")
+    if args.mode == "train" and not 0 < args.train_fraction <= 1:
+        raise ValueError("--train-fraction must be between zero and one.")
 
 
 def main(argv=None):

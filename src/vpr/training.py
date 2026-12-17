@@ -122,12 +122,16 @@ def build_training_components(args, device):
         optimizer = torch.optim.AdamW(
             parameters, lr=args.learning_rate, weight_decay=args.weight_decay
         )
-    else:
+    elif args.optimizer == "sgd":
         optimizer = torch.optim.SGD(
             parameters,
             lr=args.learning_rate,
             momentum=0.9,
             weight_decay=args.weight_decay,
+        )
+    else:
+        optimizer = torch.optim.Adam(
+            parameters, lr=args.learning_rate, weight_decay=args.weight_decay
         )
     scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")
     return model, optimizer, scaler

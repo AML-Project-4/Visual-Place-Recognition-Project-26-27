@@ -67,9 +67,9 @@ def parse_args(argv=None):
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
         "--optimizer",
-        choices=("sgd", "adamw"),
+        choices=("sgd", "adamw", "adam"),
         default="sgd",
-        help="sgd: SGD with momentum 0.9; adamw: AdamW, as in the SALAD paper",
+        help="sgd: SGD with momentum 0.9; adamw: AdamW, as in the SALAD paper,  adam: Adam, as in the GeM paper",
     )
     parser.add_argument(
         "--train-fraction",

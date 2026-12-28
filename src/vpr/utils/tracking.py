@@ -18,11 +18,15 @@ WANDB_PREFIX = "wandb:"
 CHECKPOINT_FILE = "checkpoint.pt"
 
 
-def init_run(args, job_type):
+def init_run(args, job_type, resume_existing=False):
     """Start (or resume) a W&B run and return it, or None when tracking is off.
 
     For training, `args.wandb_run_id` (restored from a resume checkpoint) makes
     the run continue the same W&B run instead of creating a new one.
+
+    With `resume_existing` (evaluate mode), `args.wandb_run_id` names the run that
+    trained the checkpoint: it is reopened without touching its config, name,
+    group or job type, and only the evaluation settings are added to its config.
     """
     if not args.wandb:
         return None
@@ -36,23 +40,43 @@ def init_run(args, job_type):
 
     import wandb
 
-    config = {
-        key: str(value) if hasattr(value, "__fspath__") else value
-        for key, value in vars(args).items()
-    }
     run_id = getattr(args, "wandb_run_id", None)
-    run = wandb.init(
-        project=args.wandb_project,
-        entity=args.wandb_entity,
-        name=args.wandb_run_name,
-        group=args.wandb_group,
-        job_type=job_type,
-        config=config,
-        id=run_id,
-        resume="allow" if run_id else None,
-        dir=str(args.output_dir),
-    )
+    if resume_existing and run_id:
+        run = wandb.init(
+            project=args.wandb_project,
+            entity=args.wandb_entity,
+            id=run_id,
+            resume="allow",
+            dir=str(args.output_dir),
+        )
+        run.config.update(
+            {
+                "eval_checkpoint": str(args.checkpoint),
+                "eval_positive_dist_threshold": args.positive_dist_threshold,
+            },
+            allow_val_change=True,
+        )
+    else:
+        config = {
+            key: str(value) if hasattr(value, "__fspath__") else value
+            for key, value in vars(args).items()
+        }
+        run = wandb.init(
+            project=args.wandb_project,
+            entity=args.wandb_entity,
+            name=args.wandb_run_name,
+            group=args.wandb_group,
+            job_type=job_type,
+            config=config,
+            id=run_id,
+            resume="allow" if run_id else None,
+            dir=str(args.output_dir),
+        )
     args.wandb_run_id = run.id
+
+    artifact_reference = getattr(args, "checkpoint_artifact", None)
+    if job_type == "evaluate" and artifact_reference:
+        run.use_artifact(artifact_reference)  # lineage: checkpoint -> evaluation
 
     # Step metrics: per-step training curves vs. global_step, validation vs. epoch.
     # Using explicit x-axes keeps curves correct across resumed runs.
@@ -64,18 +88,13 @@ def init_run(args, job_type):
     return run
 
 
-def _require_api_key(purpose):
-    if not os.environ.get("WANDB_API_KEY"):
-        raise RuntimeError(f"{purpose} requires the WANDB_API_KEY environment variable.")
+def log_benchmark_results(run, all_results, prefixes):
+    """Log evaluate-mode results as a table plus flat summary values.
 
-
-def log(run, metrics):
-    if run is not None:
-        run.log(metrics)
-
-
-def log_benchmark_results(run, all_results):
-    """Log evaluate-mode results as a table plus flat summary values."""
+    `prefixes` maps each model name in `all_results` to its summary namespace
+    (`"test"` for the trained model, `"baseline"` for the ImageNet baseline), so
+    keys such as `test/sf_xs/test/R@1` line up as columns across runs.
+    """
     if run is None:
         return
     import wandb
@@ -83,6 +102,7 @@ def log_benchmark_results(run, all_results):
     columns = ["model", "dataset", "subset", "R@1", "R@5", "R@10", "R@20", "queries"]
     table = wandb.Table(columns=columns)
     for model_name, datasets in all_results.items():
+        prefix = prefixes[model_name]
         for dataset_name, subsets in datasets.items():
             for subset_name, metrics in subsets.items():
                 table.add_data(
@@ -92,9 +112,19 @@ def log_benchmark_results(run, all_results):
                     *(metrics[column] for column in columns[3:]),
                 )
                 for recall in ("R@1", "R@5", "R@10", "R@20"):
-                    key = f"eval/{model_name}/{dataset_name}/{subset_name}/{recall}"
+                    key = f"{prefix}/{dataset_name}/{subset_name}/{recall}"
                     run.summary[key] = metrics[recall]
-    run.log({"eval/results": table})
+    run.log({"test/results": table})
+
+
+def _require_api_key(purpose):
+    if not os.environ.get("WANDB_API_KEY"):
+        raise RuntimeError(f"{purpose} requires the WANDB_API_KEY environment variable.")
+
+
+def log(run, metrics):
+    if run is not None:
+        run.log(metrics)
 
 
 def checkpoint_artifact_name(run):
@@ -156,6 +186,8 @@ def resolve_checkpoint(value, args, purpose):
     if ":" not in reference.rsplit("/", 1)[-1]:
         reference += ":latest"
     artifact = wandb.Api().artifact(reference, type="model")
+    if purpose == "evaluate":
+        args.checkpoint_artifact = reference  # used by init_run for lineage
     target = Path(args.output_dir) / "wandb_checkpoints" / purpose / artifact.name.replace(":", "_")
     artifact.download(root=str(target))
     path = target / CHECKPOINT_FILE

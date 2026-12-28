@@ -55,18 +55,29 @@ def main(argv=None):
     # Architecture comes from the checkpoint metadata when one is given, so the
     # baseline uses the same backbone and the trained model is rebuilt exactly.
     backbone_name = checkpoint.get("backbone", args.backbone) if checkpoint else args.backbone
-    models_to_evaluate = [
-        (
-            f"ImageNet {backbone_name} + GAP",
-            build_model(
-                backbone_name,
-                "avg",
-                pretrained=True,
-                backbone_training="frozen",
-            ).to(device),
+    baseline_name = f"ImageNet {backbone_name} + GAP"
+    models_to_evaluate = []
+    # The baseline depends only on the backbone, so it is evaluated once on its
+    # own (no --checkpoint) or alongside a checkpoint with --with-baseline.
+    if checkpoint is None or args.with_baseline:
+        models_to_evaluate.append(
+            (
+                baseline_name,
+                build_model(
+                    backbone_name,
+                    "avg",
+                    pretrained=True,
+                    backbone_training="frozen",
+                ).to(device),
+            )
         )
-    ]
-    if checkpoint is not None:
+    if checkpoint is None:
+        # Baseline-only run: describe it accurately in the W&B config and name.
+        args.aggregator = "avg"
+        args.backbone_training = "frozen"
+        if args.wandb_run_name is None:
+            args.wandb_run_name = f"baseline-{backbone_name}"
+    else:
         if "backbone_training" not in checkpoint or "model_state_dict" not in checkpoint:
             raise ValueError("The checkpoint is missing model or backbone metadata.")
         # Checkpoints saved before --aggregator existed were always GeM.
@@ -85,8 +96,19 @@ def main(argv=None):
             )
         )
 
+    if checkpoint is not None:
+        # Record what was actually evaluated, not the CLI defaults, and point
+        # W&B at the run that trained this checkpoint.
+        args.backbone = backbone_name
+        args.aggregator = aggregator_name
+        args.backbone_training = checkpoint["backbone_training"]
+        if args.wandb_run_name is None:
+            args.wandb_run_id = checkpoint.get("wandb_run_id")
+
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    run = tracking.init_run(args, job_type="evaluate")
+    run = tracking.init_run(args, job_type="evaluate", resume_existing=True)
+    if run is not None and checkpoint is not None and "epoch" in checkpoint:
+        run.summary["test/checkpoint_epoch"] = checkpoint["epoch"]
     try:
         all_results = {}
         for model_name, model in models_to_evaluate:
@@ -97,7 +119,9 @@ def main(argv=None):
         result_path = args.output_dir / "results.json"
         write_json_atomic(result_path, all_results)
         print(f"Saved metrics to {result_path}")
-        tracking.log_benchmark_results(run, all_results)
+        prefixes = {name: "test" for name in all_results}
+        prefixes[baseline_name] = "baseline"
+        tracking.log_benchmark_results(run, all_results, prefixes)
     finally:
         tracking.finish(run)
 

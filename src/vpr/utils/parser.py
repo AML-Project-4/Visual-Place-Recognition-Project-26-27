@@ -32,6 +32,12 @@ def parse_args(argv=None):
         help="trained checkpoint to evaluate: a path or wandb:ckpt-<run id>:<alias>",
     )
     parser.add_argument(
+        "--with-baseline",
+        action="store_true",
+        help="with --checkpoint, also evaluate the ImageNet <backbone> + avg baseline "
+        "(without --checkpoint, only the baseline is evaluated)",
+    )
+    parser.add_argument(
         "--resume",
         type=_checkpoint_location,
         help="checkpoint to resume training from: a path or wandb:ckpt-<run id>:latest",

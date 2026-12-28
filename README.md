@@ -182,8 +182,14 @@ python -m vpr --mode train \
 The key is only read from `WANDB_API_KEY`; set `WANDB_MODE=offline` to log
 locally without a key and upload later with `wandb sync`. Training logs the
 per-step loss and per-epoch validation recall; the run id is stored in the
-checkpoint, so `--resume` continues the same W&B run. Evaluation logs a results
-table. Runs go to the shared `VPR-AML2026` team by default (change it with
+checkpoint, so `--resume` continues the same W&B run. Evaluation reopens the
+run that trained the checkpoint and adds the results there: `test/<dataset>/<subset>/R@N`
+for the trained model, `baseline/...` for the ImageNet baseline (with
+`--with-baseline`), the
+`test/checkpoint_epoch` that was evaluated, and a results table. So each trained
+model is one row with both validation and test recall. That run must be in the
+current `--wandb-entity`/`--wandb-project`; checkpoints without a run id, or an
+explicit `--wandb-run-name`, get a new evaluate run instead. Runs go to the shared `VPR-AML2026` team by default (change it with
 `--wandb-entity`); `--wandb-group` groups related runs. Without
 `--wandb`, nothing is sent and `wandb` is not imported.
 
@@ -216,7 +222,7 @@ requirement.
 
 ## Evaluation
 
-Evaluate the pretrained ImageNet baseline and a trained checkpoint together:
+Evaluate a trained checkpoint:
 
 ```bash
 python -m vpr --mode evaluate \
@@ -225,10 +231,19 @@ python -m vpr --mode evaluate \
   --output-dir artifacts/my-run
 ```
 
+The ImageNet-pretrained baseline (same backbone, average pooling) depends only
+on the backbone, so evaluate it once per backbone by leaving out `--checkpoint`;
+with `--wandb` it gets its own run, `baseline-<backbone>`:
+
+```bash
+python -m vpr --mode evaluate --backbone resnet18 --output-dir artifacts/baseline-resnet18
+```
+
+Add `--with-baseline` to a checkpoint evaluation to evaluate both in one go.
+
 Evaluation reports R@1, R@5, R@10, and R@20 using cosine similarity. A database
 image counts as a positive when its filename-encoded UTM coordinates are
 within 25 m of the query by default; adjust the radius with
 `--positive-dist-threshold`. SF-XS and Tokyo-XS use their test database and
 query folders. SVOX uses the gallery with only the five condition-specific
-query folders listed above. The pretrained baseline and checkpoint metrics are
-printed and saved to `results.json`.
+query folders listed above. Metrics are printed and saved to `results.json`.

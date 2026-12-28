@@ -47,6 +47,7 @@ def init_run(args, job_type, resume_existing=False):
             entity=args.wandb_entity,
             id=run_id,
             resume="allow",
+            tags=args.wandb_tags or None,
             dir=str(args.output_dir),
         )
         run.config.update(
@@ -70,6 +71,7 @@ def init_run(args, job_type, resume_existing=False):
             config=config,
             id=run_id,
             resume="allow" if run_id else None,
+            tags=args.wandb_tags or None,
             dir=str(args.output_dir),
         )
     args.wandb_run_id = run.id

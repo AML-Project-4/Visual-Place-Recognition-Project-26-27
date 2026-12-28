@@ -190,7 +190,8 @@ for the trained model, `baseline/...` for the ImageNet baseline (with
 model is one row with both validation and test recall. That run must be in the
 current `--wandb-entity`/`--wandb-project`; checkpoints without a run id, or an
 explicit `--wandb-run-name`, get a new evaluate run instead. Runs go to the shared `VPR-AML2026` team by default (change it with
-`--wandb-entity`); `--wandb-group` groups related runs. Without
+`--wandb-entity`); `--wandb-group` groups related runs and `--wandb-tags`
+labels them (the notebook's grid search uses `hparam-search`). Without
 `--wandb`, nothing is sent and `wandb` is not imported.
 
 ### Checkpoints on W&B

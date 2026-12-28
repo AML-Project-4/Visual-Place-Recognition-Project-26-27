@@ -98,6 +98,12 @@ def parse_args(argv=None):
     wandb_group.add_argument("--wandb-run-name", help="run name; omit for a random W&B name")
     wandb_group.add_argument("--wandb-group", help="group related runs, e.g. one per backbone")
     wandb_group.add_argument(
+        "--wandb-tags",
+        nargs="*",
+        default=[],
+        help="run tags for filtering in W&B, e.g. hparam-search",
+    )
+    wandb_group.add_argument(
         "--no-wandb-checkpoints",
         dest="wandb_checkpoints",
         action="store_false",

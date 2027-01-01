@@ -30,11 +30,13 @@ def build_model(
         raise ValueError(f"Unsupported backbone: {backbone}")
     if aggregator not in AGGREGATORS:
         raise ValueError(f"Unsupported aggregation: {aggregator}")
-    if backbone_training not in {"frozen", "full"}:
+    if backbone_training not in {"frozen", "conv4", "full"}:
         raise ValueError(f"Unsupported backbone training mode: {backbone_training}")
 
     backbone_module = BACKBONES[backbone](
-        pretrained=pretrained, trainable=backbone_training == "full"
+        pretrained=pretrained,
+        trainable=backbone_training != "frozen",
+        conv4_only=backbone_training == "conv4",
     )
     aggregator_module = AGGREGATORS[aggregator](
         backbone_module.out_channels, **aggregator_kwargs
